@@ -177,6 +177,24 @@ dialog .dfoot select{width:auto;margin:0;padding:5px 8px}
 @media (max-width:760px){
 dialog.job{width:100vw;max-width:100vw;height:92dvh;max-height:92dvh;margin:auto 0 0;border-radius:16px 16px 0 0}
 }
+
+/* 訊息範本：置中信紙版型 */
+#tplbox{max-width:632px;margin:0 auto;padding:18px 16px 60px}
+#tplbox h1{text-align:center;font-size:25px;letter-spacing:.06em;font-weight:600;margin:6px 0 0}
+#tplbox .lead{text-align:center;color:var(--sub);font-size:13px;margin:8px 0 16px}
+#pick{display:flex;justify-content:center;margin:0 0 22px}
+#tplbox .tp{border:0;border-radius:18px;padding:22px 28px 14px;margin-bottom:18px;box-shadow:0 1px 2px #0000000a,0 12px 32px #0000000d}
+#tplbox .hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding-bottom:12px;margin-bottom:16px;border-bottom:1px solid #eeebe4}
+#tplbox .hd h2{font-size:15px;margin:0}
+#tplbox .hd span{display:flex;gap:2px;margin-left:auto}
+#tplbox .ghost,#tplbox .more{border:0;background:none;color:var(--sub);font-size:13px;padding:6px 10px}
+#tplbox .copy{border:0;background:#52708f;color:#fff;border-radius:999px;padding:7px 20px;font-size:13px;margin-left:6px}
+#tplbox .tp pre{line-height:1.9;color:#45433e;max-height:7.6em;overflow:hidden;-webkit-mask:linear-gradient(#000 55%,#0000);mask:linear-gradient(#000 55%,#0000)}
+#tplbox .tp.open pre{max-height:none;-webkit-mask:none;mask:none}
+#tplbox mark{background:#e3ebf3;color:#3d5a78;border-radius:4px;padding:0 3px}
+#tplbox .more{display:block;margin:6px auto 0;color:#52708f;font-size:12px}
+#newtpl{display:block;margin:6px auto 0;border:1px dashed #c9c5bb;background:none;border-radius:999px;padding:9px 24px;color:var(--sub)}
+@media (max-width:760px){#tplbox .tp{padding:18px 18px 10px}}
 </style>
 </head>
 <body>
@@ -188,7 +206,7 @@ dialog.job{width:100vw;max-width:100vw;height:92dvh;max-height:92dvh;margin:auto
 <nav id="tabs"></nav>
 <div id="msg" aria-live="polite">讀取中…</div>
 <main id="board"></main>
-<section id="tplbox"><div id="pick"></div><p class="m">作品連結會自動帶入；其他【　】裡的字貼出去前記得換掉。</p><div id="tpls"></div><button id="newtpl" class="main">＋ 新增範本</button></section>
+<section id="tplbox"><h1>訊息範本</h1><p class="lead">作品連結會自動帶入，藍色底的地方貼出去前記得改</p><div id="pick"></div><div id="tpls"></div><button id="newtpl">＋ 新增範本</button></section>
 <dialog id="dlg"></dialog>
 <script>
 // 資料連到自己的後端；通行碼只在專屬連結（#k=…）帶一次，之後記在這台裝置
@@ -458,14 +476,18 @@ function editTpl(t){
 function renderTpls(){
   $('pick').replaceChildren(picker(renderTpls));
   $('tpls').replaceChildren(...tpls.map(t=>{
-    const c=el('button',{className:'main',textContent:'複製'}),e=el('button',{textContent:'編輯'}),x=el('button',{textContent:'刪除'});
+    const c=el('button',{className:'copy',textContent:'複製'}),e=el('button',{className:'ghost',textContent:'編輯'}),x=el('button',{className:'ghost',textContent:'刪除'});
     c.onclick=()=>copy(fill(t.text),c);
     e.onclick=()=>editTpl(t);
     x.onclick=async()=>{
       if(x.textContent!=='確定刪除？'){x.textContent='確定刪除？';setTimeout(()=>x.textContent='刪除',3000);return}
       try{await db.doc('templates/'+t.id).delete();say('已刪除')}catch(err){say('沒有刪成功，請再試一次')}
     };
-    return el('article',{className:'tp'},el('h2',{textContent:t.title}),el('pre',{textContent:fill(t.text)}),el('div',{className:'row'},c,e,x));
+    const pre=el('pre',{},...fill(t.text).split(/(【[^】]*】)/).map(v=>/^【/.test(v)?el('mark',{textContent:v}):v));
+    const more=el('button',{className:'more',textContent:'展開全文'});
+    const card=el('article',{className:'tp'},el('div',{className:'hd'},el('h2',{textContent:t.title}),el('span',{},x,e,c)),pre,more);
+    more.onclick=()=>{more.textContent=card.classList.toggle('open')?'收起':'展開全文'};
+    return card;
   }));
 }
 function view(v){
