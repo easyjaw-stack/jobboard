@@ -515,5 +515,11 @@ $('newtpl').onclick=()=>editTpl();
   },()=>{clearTimeout(timer);say('讀取失敗，請重新整理')});
 })();
 </script>
+<script>
+(()=>{const V='20261225135107';
+async function chk(){try{const v=(await(await fetch('ver.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();
+if(/^\d{14}$/.test(v)&&v>V&&!document.querySelector('dialog[open]')&&sessionStorage.getItem('upd')!==v){sessionStorage.setItem('upd',v);location.replace(location.pathname+'?v='+v+location.hash)}}catch(e){}}
+chk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setInterval(chk,300000)})();
+</script>
 </body>
 </html>
