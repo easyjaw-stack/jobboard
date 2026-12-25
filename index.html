@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="接案看板">
+<meta name="theme-color" content="#f6f5f2">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-512.png">
+<link rel="manifest" href="manifest.json">
+<title>剪輯接案看板</title>
+<meta name="claude:search" content="剪輯接案的進度看板，另有可一鍵複製的應徵訊息範本頁。把 Threads、104、Cake 的案源放在一起，可依新的、想投、已投、洽談中、接到了、不要的分欄追蹤，支援電腦與手機。另有訊息範本頁，可存多種應徵訊息並一鍵複製。">
+<style>
+/* 使用者要固定淺色 */
+:root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--col:#edebe6;--ink:#1f1e1b;--sub:#6b6962;--line:#dedbd3;--btn:#1f1e1b;--btnink:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,"PingFang TC",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 16px 8px}
+h1{font-size:17px;margin:0 8px 0 0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;cursor:pointer}
+button[aria-pressed="true"],button.main{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+#search{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;min-width:0;width:150px}
+#views{display:flex;gap:6px;padding:12px 16px 0}
+#tplbox{display:none;padding:0 16px 24px;max-width:760px}
+body.tpl #board,body.tpl #tabs,body.tpl #sources,body.tpl #right{display:none!important}
+body.tpl{padding-bottom:0}
+body.tpl #tplbox{display:block}
+.tp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.tp h2{font-size:14px;margin:0 0 6px}
+.tp pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:var(--ink)}
+a.src{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.acts{flex-wrap:wrap}
+a.src{display:inline-flex;align-items:center;gap:5px}
+a.src svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+a.src.ic{margin-left:auto;padding:4px 9px}
+img.shot{display:block;width:100%;border-radius:10px;margin-top:10px;border:1px solid var(--line)}
+.pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;font-size:12px;color:var(--sub)}
+#tabs{display:none;gap:6px;padding:0 16px 8px;overflow-x:auto;white-space:nowrap}
+#msg{padding:0 16px;color:var(--sub);min-height:22px;font-size:12px}
+#board{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:10px;padding:0 16px 24px;overflow-x:auto;align-items:start}
+.col{background:var(--col);border-radius:12px;padding:8px;min-height:200px}
+.col.over{outline:2px dashed var(--sub)}
+.col h2{font-size:13px;margin:2px 4px 8px;color:var(--sub);font-weight:600}
+.c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;cursor:pointer;overflow-wrap:anywhere}
+.c .t{font-weight:600;margin:3px 0 2px;line-height:1.45}
+.m{color:var(--sub);font-size:12px}
+.tag{display:inline-block;border-radius:4px;padding:0 6px;font-size:11px;margin-right:6px}
+.s-threads{background:#EEEDFE;color:#3C3489}.s-104{background:#FAEEDA;color:#633806}.s-cake{background:#E1F5EE;color:#085041}.s-other{background:#EFEFEF;color:#444}
+.acts{display:flex;gap:6px;margin-top:8px}.acts button{font-size:12px;padding:2px 10px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:min(520px,94vw);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h3{margin:6px 0;font-size:16px}
+dialog textarea,dialog input,dialog select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:4px}
+dialog label{display:block;margin-top:10px;font-size:12px;color:var(--sub)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+a.open{display:inline-block;background:var(--btn);color:var(--btnink);border-radius:999px;padding:3px 14px;text-decoration:none}
+@media (max-width:760px){
+#tabs{display:flex;scrollbar-width:none}
+#board{display:block;overflow:visible}
+.col{display:none;background:none;padding:0}
+.col.on{display:block}
+.col h2{display:none}
+#search{width:100%}
+}
+/* v2 */
+header{gap:10px;padding:12px 16px 10px}
+#views{display:flex;gap:2px;padding:2px;background:var(--col);border-radius:999px}
+#views button{border:0;background:none;padding:3px 14px}
+#views button[aria-pressed="true"]{background:var(--card);color:var(--ink);font-weight:600}
+#sources{display:flex;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+#sources button{border-color:transparent;background:none;color:var(--sub)}
+#sources button[aria-pressed="true"]{background:var(--col);color:var(--ink);border-color:transparent}
+#right{margin-left:auto;display:flex;gap:6px;align-items:center}
+#extras{display:flex;gap:6px}
+#extras button{background:none;color:var(--sub);border-style:dashed}
+#extras button[aria-pressed="true"]{background:var(--col);color:var(--ink);border-style:solid}
+#extras button.over{outline:2px dashed var(--sub)}
+#add{width:30px;padding:3px 0}
+#msg{min-height:0;text-align:right;position:fixed;right:16px;bottom:10px;padding:0}
+#msg:not(:empty){background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px}
+#board{gap:12px}
+.col{padding:10px}
+.col h2{display:flex;gap:6px;margin:0 4px 10px}
+.c{padding:10px 12px;border-radius:12px}
+.top{display:flex;align-items:center;gap:2px;height:22px}
+.top .m{margin-right:auto}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:8px;background:none;color:var(--sub);padding:0;text-decoration:none}
+.ib:hover{background:var(--col);color:var(--ink)}
+.ib svg,.src svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:hover){.c .act{opacity:0}.c:hover .act,.c:focus-within .act{opacity:1}}
+.c .t{margin:6px 0 2px;font-weight:600}
+.empty{color:var(--sub);font-size:12px;text-align:center;padding:16px 0}
+dialog{width:min(600px,94vw);padding:20px}
+.dh{display:flex;align-items:center;gap:6px}.dh .m{margin-right:auto}
+.sec{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.sh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{border-radius:8px;padding:6px 0}
+.list{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.list button{display:flex;justify-content:space-between;width:100%;border:0;border-radius:0;background:none;padding:8px 12px;text-align:left}
+.list button+button{border-top:1px solid var(--line)}
+.list button:hover{background:var(--col)}
+.list button span:last-child{color:var(--sub);font-size:12px}
+.pick{margin:0;gap:0;padding:2px;background:var(--col);border-radius:999px;font-weight:400}
+.pick button{border:0;background:none;padding:1px 12px}
+.pick button[aria-pressed="true"]{background:var(--card);color:var(--ink);font-weight:600}
+.link{border:0;background:none;padding:6px 0 0;color:var(--sub);font-size:12px;text-decoration:underline}
+#tplbox .pick{display:inline-flex}
+@media (max-width:760px){
+header{gap:8px}
+#sources{order:3;width:100%}
+#extras{display:none}
+#search{width:120px}
+.c .act{opacity:1}
+}
+#views svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:none}
+#fbtn,#sbtn{display:none}
+.box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
+.box h4{margin:10px 0 2px;font-size:12px;color:var(--sub);font-weight:600}.box h4:first-child{margin-top:0}
+.box ul{margin:0;padding-left:18px}
+.warn{background:#FAEEDA;color:#633806;border-radius:8px;padding:6px 10px;margin-top:10px}
+.w{display:inline-block;background:#FAEEDA;color:#633806;border-radius:4px;padding:0 6px;font-size:11px;margin-top:5px}
+.cp{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.cp div{flex:1;min-width:0;overflow-wrap:anywhere}.cp small{display:block;color:var(--sub);font-size:11px}
+.draft{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:0 0 8px}
+@media (max-width:760px){
+body{padding-bottom:76px}
+header{flex-wrap:wrap;padding:10px 12px}
+#views svg{display:block}#views span{display:none}
+#views button{padding:6px 14px}
+#right{gap:4px}
+.tool,#add{width:36px;height:36px;padding:0;border:0;background:none;display:inline-flex;align-items:center;justify-content:center;font-size:20px}
+#fbtn,#sbtn{display:inline-flex}
+.tool svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool[aria-pressed="true"]{background:var(--col);color:var(--ink)}
+#sources,#search{display:none}
+body.showf #sources{display:flex}
+body.shows #search{display:block;order:4;width:100%;flex-basis:100%}
+#right{flex-wrap:wrap;justify-content:flex-end}
+body.shows #right{width:100%}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:2;display:grid;grid-template-columns:repeat(6,1fr);gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);overflow:visible}
+body.tpl #tabs{display:none}
+#tabs button{border:0;border-radius:10px;background:none;color:var(--sub);padding:4px 0;display:flex;flex-direction:column;align-items:center;font-size:11px;position:relative}
+#tabs button[aria-pressed="true"]{background:var(--col);color:var(--ink);font-weight:600}
+#tabs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#tabs b{position:absolute;top:0;left:calc(50% + 6px);font-size:10px;font-weight:600;background:var(--btn);color:var(--btnink);border-radius:999px;padding:0 5px;line-height:1.5}
+#msg{bottom:84px}
+.col h2{display:none}
+}
+/* detail */
+dialog.job{padding:0;height:min(720px,88vh);overflow:hidden}
+dialog.job[open]{display:flex;flex-direction:column}
+.dhead{padding:16px 20px 0}.dhead h3{margin:8px 0 2px;line-height:1.4}
+.dtabs{display:flex;gap:18px;margin-top:12px;border-bottom:1px solid var(--line)}
+.dtabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--sub);padding:4px 0 8px}
+.dtabs button[aria-pressed="true"]{background:none;color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.dbody{flex:1;overflow-y:auto;padding:4px 20px 20px}
+.dbody .shot{margin-top:14px}
+.blk{margin-top:18px}
+.blk h4{margin:0 0 4px;font-size:12px;color:var(--sub);font-weight:600}
+.blk ul{margin:0;padding-left:18px}.blk li{margin:2px 0}
+.blk textarea.draft{display:block;margin:6px 0 8px;padding:10px 12px;line-height:1.7;resize:vertical;overflow:hidden}
+.blk .sh{margin-bottom:2px}
+.wide{width:100%;padding:7px}
+details summary{cursor:pointer;color:var(--sub);font-size:13px}
+details .pick{display:inline-flex;margin:8px 0}details .list{margin-top:8px}
+.dfoot{display:flex;gap:8px;align-items:center;padding:10px 20px;border-top:1px solid var(--line)}
+.dfoot .sp{flex:1}
+dialog .dfoot select{width:auto;margin:0;padding:5px 8px}
+.dfoot button{padding:5px 18px}
+@media (max-width:760px){
+dialog.job{width:100vw;max-width:100vw;height:92dvh;max-height:92dvh;margin:auto 0 0;border-radius:16px 16px 0 0}
+}
+</style>
+</head>
+<body>
+<header>
+<div id="views"><button id="vBoard" aria-pressed="true" aria-label="看板"><span>看板</span></button><button id="vTpl" aria-pressed="false" aria-label="訊息範本"><span>訊息範本</span></button></div>
+<span id="sources"></span>
+<span id="right"><span id="extras"></span><button id="fbtn" class="tool" aria-label="篩選來源" title="篩選來源"></button><button id="sbtn" class="tool" aria-label="搜尋" title="搜尋"></button><input id="search" type="search" placeholder="搜尋" aria-label="搜尋"><button id="add" class="tool" aria-label="手動新增" title="手動新增">＋</button></span>
+</header>
+<nav id="tabs"></nav>
+<div id="msg" aria-live="polite">讀取中…</div>
+<main id="board"></main>
+<section id="tplbox"><div id="pick"></div><p class="m">作品連結會自動帶入；其他【　】裡的字貼出去前記得換掉。</p><div id="tpls"></div><button id="newtpl" class="main">＋ 新增範本</button></section>
+<dialog id="dlg"></dialog>
+<script>
+// 資料連到自己的後端；通行碼只在專屬連結（#k=…）帶一次，之後記在這台裝置
+(()=>{
+const API='https://script.google.com/macros/s/AKfycbzgsHb1EUtYv5O-YP29Bcpslx_RrkfcOrnPF8oFgsVp05Dog3L5IzPLaohwof8A0AA/exec';
+let KEY='';
+try{KEY=localStorage.getItem('jobkey')||''}catch(e){}
+const m=location.hash.match(/k=([0-9a-f]{32})/);
+if(m){KEY=m[1];try{localStorage.setItem('jobkey',KEY)}catch(e){}}
+const data={jobs:[],templates:[]},subs={},shots={};
+let chain=Promise.resolve(),pending=0;
+async function call(action,payload){
+  if(!KEY)throw new Error('nokey');
+  const r=await fetch(API,{method:'POST',body:JSON.stringify({t:KEY,action,payload:payload||{}})});
+  const j=await r.json();
+  if(!j.ok)throw new Error(j.auth===false?'nokey':j.error);
+  return j;
+}
+const snap=n=>subs[n]?.ok({docs:data[n].map(d=>({id:d.id,data:()=>({...d})}))});
+const store=()=>{try{localStorage.setItem('jobcache',JSON.stringify(data))}catch(e){}};
+async function refresh(){
+  if(pending)return;
+  try{
+    const j=await call('list');
+    if(pending)return;
+    data.jobs=j.jobs;data.templates=j.templates;store();snap('templates');snap('jobs');
+  }catch(e){
+    const msg=e.message==='nokey'?'請用你的專屬連結打開一次':'連不上資料，請稍後重新整理';
+    setTimeout(()=>{const x=document.getElementById('msg');if(x)x.textContent=msg},50);
+  }
+}
+function write(n,id,apply,action,payload){
+  pending++;
+  const p=chain.then(()=>call(action,payload)).then(()=>{apply();store();snap(n)});
+  chain=p.catch(()=>{}).then(()=>{pending--});
+  return p;
+}
+const db={
+  collection:n=>({onSnapshot:(ok,err)=>{subs[n]={ok,err};if(data[n].length)snap(n)}}),
+  doc:path=>{const [n,id]=path.split('/');
+    const put=(d,merge)=>write(n,id,()=>{const i=data[n].findIndex(x=>x.id===id);const v={...(merge&&i>=0?data[n][i]:{}),...d,id};if(i>=0)data[n][i]=v;else data[n].push(v)},'put',{col:n,id,data:d,merge});
+    return{update:d=>put(d,true),set:d=>put(d,false),delete:()=>write(n,id,()=>{data[n]=data[n].filter(x=>x.id!==id)},'del',{col:n,id})}}
+};
+window.shotImg=id=>{
+  const img=document.createElement('img');img.className='shot';img.alt='原貼文截圖';
+  const show=v=>{if(v)img.src=v;else img.alt='這篇沒有截圖'};
+  if(shots[id])show(shots[id]);else call('getShot',{id}).then(j=>{shots[id]=j.data;show(j.data)}).catch(()=>{img.alt='截圖讀不到'});
+  return img;
+};
+try{const c=JSON.parse(localStorage.getItem('jobcache')||'null');if(c&&KEY){data.jobs=c.jobs||[];data.templates=c.templates||[]}}catch(e){}
+window.claude={use:async()=>{setTimeout(refresh,0);return db}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+setInterval(()=>{if(!document.hidden)refresh()},120000);
+})();
+</script>
+<script>
+const COLS=['新的','想投','已投','洽談中','接到了','略過'];
+const SRC={threads:'Threads','104':'104',cake:'Cake',other:'其他'};
+const NAME=s=>s==='略過'?'不要的':s;
+let jobs=[],db=null,src='all',tab='新的',dragId=null;
+const $=id=>document.getElementById(id);
+const el=(t,p={},...k)=>{const e=document.createElement(t);Object.assign(e,p);e.append(...k.filter(x=>x!=null));return e};
+let sayT;const say=s=>{$('msg').textContent=s;clearTimeout(sayT);if(s==='已儲存'||s==='已刪除'||s==='已新增')sayT=setTimeout(()=>$('msg').textContent='',1800)};
+const safe=u=>/^https:\/\//.test(u||'')?u:null;
+const PORT={plain:'https://zhaochenxin-editor.netlify.app',quote:'https://zhaochenxin-editor.netlify.app/quote.html'};
+let port='plain';try{if(localStorage.getItem('port')==='quote')port='quote'}catch(e){}
+const fill=(t,title)=>{const x=t.replaceAll('【作品連結】',PORT[port]);return title?x.replaceAll('【案件名稱】',title):x};
+function icon(paths){
+  const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg');
+  s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');
+  for(const d of paths){const p=document.createElementNS(ns,'path');p.setAttribute('d',d);s.append(p)}
+  return s;
+}
+const ICON={
+  '新的':['M4 13l2.5-8h11L20 13v6H4z','M4 13h5l1 2h4l1-2h5'],
+  '想投':['M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7l5.6-.7z'],
+  '已投':['M20 4L3 11l7 2 2 7z','M10 13l10-9'],
+  '洽談中':['M5 5h14v11h-8l-4 4v-4H5z'],
+  '接到了':['M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0','M8.500 12.500l2.500 2.500 4.500-5'],
+  '略過':['M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0','M6.500 6.500l11 11']
+};
+const linkIcon=()=>icon(['M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7','M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7']);
+function picker(after){
+  const keys=['plain','quote'];
+  const btns=['沒報價','有報價'].map((n,i)=>{const b=el('button',{textContent:n});b.setAttribute('aria-pressed',port===keys[i]);
+    b.onclick=()=>{port=keys[i];try{localStorage.setItem('port',port)}catch(e){}btns.forEach((x,k)=>x.setAttribute('aria-pressed',port===keys[k]));after?.()};return b});
+  return el('span',{className:'pick'},...btns);
+}
+const shotUrl=j=>/^[A-Za-z0-9_-]{1,80}$/.test(j.shot||'')?j.shot:null;
+
+function visible(){
+  const q=$('search').value.trim().toLowerCase();
+  return jobs.filter(j=>j.status!=='下架'&&(src==='all'||j.source===src)&&(!q||[j.title,j.company,j.note,j.pay,j.memo].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>String(b.posted||'').localeCompare(String(a.posted||''))||String(a.id).localeCompare(String(b.id)));
+}
+async function save(id,patch){
+  const j=jobs.find(x=>x.id===id);if(!j)return;
+  const old={...j};Object.assign(j,patch);render();
+  if(!db){say('目前無法儲存');return}
+  try{await db.doc('jobs/'+id).update(patch);say('已儲存')}
+  catch(e){Object.assign(j,old);render();say('沒有存成功，請再試一次')}
+}
+function iconBtn(label,paths,fn){
+  const b=el('button',{className:'ib act',title:label},icon(paths));b.setAttribute('aria-label',label);
+  b.onclick=e=>{e.stopPropagation();fn()};return b;
+}
+function card(j){
+  const c=el('div',{className:'c',draggable:true,tabIndex:0});
+  const top=el('div',{className:'top'},el('span',{className:'tag s-'+(SRC[j.source]?j.source:'other'),textContent:SRC[j.source]||'其他'}),el('span',{className:'m',textContent:(j.posted||'').slice(5).replace('-','/')}));
+  if(j.status==='新的')top.append(iconBtn('想投',['M5 12.5l4.5 4.5L19 7.5'],()=>save(j.id,{status:'想投'})));
+  if(j.status==='新的'||(j.closed&&j.status!=='略過'))top.append(iconBtn('不要',['M6 6l12 12','M18 6L6 18'],()=>save(j.id,{status:'略過'})));
+  if(j.status==='略過')top.append(iconBtn('放回新的',['M9 7L4 12l5 5','M4 12h11a5 5 0 0 0 5-5'],()=>save(j.id,{status:'新的'})));
+  const link=safe(j.url);
+  if(link){
+    const a=el('a',{className:'ib',href:link,target:'_blank',rel:'noopener',draggable:false,title:'看原文'},linkIcon());
+    a.setAttribute('aria-label','看原文');a.onclick=e=>e.stopPropagation();top.append(a);
+  }
+  c.append(top,el('div',{className:'t',textContent:j.title}));
+  const line=j.status==='略過'&&j.autoReason?'系統濾掉：'+j.autoReason:[j.closed?'已下架':'',j.pay||j.company,j.memo?'有備註':''].filter(Boolean).join('・');
+  if(line)c.append(el('div',{className:'m',textContent:line}));
+  c.onclick=()=>detail(j.id);
+  c.onkeydown=e=>{if(e.key==='Enter'&&e.target===c)detail(j.id)};
+  c.ondragstart=e=>{dragId=j.id;e.dataTransfer.setData('text/plain',j.id)};
+  return c;
+}
+function drop(node,s){
+  node.ondragover=e=>{e.preventDefault();node.classList.add('over')};
+  node.ondragleave=()=>node.classList.remove('over');
+  node.ondrop=e=>{e.preventDefault();node.classList.remove('over');if(dragId)save(dragId,{status:s});dragId=null};
+  return node;
+}
+let extra=null;
+const narrow=matchMedia('(max-width:760px)');
+narrow.addEventListener('change',()=>render());
+function render(){
+  const list=visible();
+  const count=s=>list.filter(j=>j.status===s).length;
+  const srcs=['all',...Object.keys(SRC).filter(s=>jobs.some(j=>j.source===s))];
+  $('sources').replaceChildren(...srcs.map(s=>{const b=el('button',{textContent:s==='all'?'全部':SRC[s]});b.setAttribute('aria-pressed',src===s);b.onclick=()=>{src=s;render()};return b}));
+  $('extras').replaceChildren(...COLS.slice(4).map(s=>{const b=el('button',{textContent:NAME(s)+' '+count(s)});b.setAttribute('aria-pressed',extra===s);b.onclick=()=>{extra=extra===s?null:s;render()};return drop(b,s)}));
+  $('tabs').replaceChildren(...COLS.map(s=>{const n=count(s),b=el('button',{},icon(ICON[s]),el('span',{textContent:s==='略過'?'不要':s}),n?el('b',{textContent:n}):null);b.setAttribute('aria-pressed',tab===s);b.setAttribute('aria-label',NAME(s)+' '+n);b.onclick=()=>{tab=s;render()};return b}));
+  const cols=narrow.matches?COLS:[...COLS.slice(0,4),...(extra?[extra]:[])];
+  $('board').style.gridTemplateColumns=`repeat(${cols.length},minmax(170px,1fr))`;
+  $('board').replaceChildren(...cols.map(s=>{
+    const items=list.filter(j=>j.status===s);
+    const col=el('section',{className:'col'+(tab===s?' on':'')},el('h2',{},NAME(s),el('span',{textContent:items.length})),...items.map(card));
+    if(!items.length)col.append(el('div',{className:'empty',textContent:'目前沒有'}));
+    return drop(col,s);
+  }));
+}
+function copyBtn(get){const b=el('button',{textContent:'複製'});b.onclick=()=>copy(get(),b);return b}
+const arr=a=>Array.isArray(a)?a.filter(x=>x):[];
+const block_=(title,...kids)=>el('div',{className:'blk'},el('h4',{textContent:title}),...kids);
+const ul=a=>el('ul',{},...a.map(x=>el('li',{textContent:String(x)})));
+const unfill=t=>t.replaceAll(PORT.quote,'【作品連結】').replaceAll(PORT.plain,'【作品連結】');
+const clean=t=>t.split('\n').filter(l=>l.trim()!=='【補充】').join('\n');
+function detail(id,pane){
+  const j=jobs.find(x=>x.id===id),d=$('dlg');
+  const x=el('button',{className:'ib'},icon(['M6 6l12 12','M18 6L6 18']));
+  x.setAttribute('aria-label','關閉');x.onclick=()=>d.close();
+  const url=safe(j.url),shot=shotUrl(j);
+
+  const notes=[...arr(j.warn),j.closed?'原職缺已下架':'',j.status==='略過'&&j.autoReason?'系統濾掉：'+j.autoReason:''].filter(x=>x);
+  const know=[...arr(j.know),j.volume?'量體：'+j.volume:''].filter(x=>x);
+  const memo=el('textarea',{rows:2,value:j.memo||'',placeholder:'自己的備註（選填）'});memo.setAttribute('aria-label','自己的備註');
+  memo.onchange=()=>save(id,{memo:memo.value});
+  const p1=el('div',{},...[
+    know.length?block_('重點',ul(know)):j.note?block_('重點',el('div',{textContent:j.note})):null,
+    notes.length?block_('備註',ul(notes)):null,
+    el('div',{className:'blk'},memo)].filter(x=>x));
+
+  const rows=arr(j.copies).map(c=>{const v=()=>fill(String(c.v),j.title);return el('div',{className:'cp'},el('div',{},el('small',{textContent:c.k}),v()),copyBtn(v))});
+  let draft=null;
+  if(j.draft){
+    const box=el('textarea',{className:'draft',value:fill(j.draft,j.title)});box.setAttribute('aria-label','應徵訊息');
+    const grow=()=>{box.style.height='auto';box.style.height=box.scrollHeight+2+'px'};
+    box.oninput=grow;box.onchange=()=>save(id,{draft:unfill(box.value)});
+    const b=el('button',{className:'main wide',textContent:'複製訊息'});b.onclick=()=>copy(clean(box.value),b);
+    draft=el('div',{className:'blk'},el('div',{className:'sh'},'應徵訊息',picker(()=>{box.value=fill(unfill(box.value),j.title);grow()})),
+      el('div',{className:'m',textContent:'可以直接改，【　】是要填的地方'}),box,b);
+    draft.grow=grow;
+  }
+  const edit=el('button',{className:'link',textContent:'到訊息範本修改 →'});
+  edit.onclick=()=>{d.close();view('tpl')};
+  const list=el('div',{className:'list'},...tpls.map(t=>{
+    const tip=el('span',{textContent:'複製'}),b=el('button',{},el('span',{textContent:t.title}),tip);
+    b.onclick=()=>copy(fill(t.text,j.title),tip);return b}));
+  const others=tpls.length?el('details',{className:'blk',open:!j.draft},el('summary',{textContent:'其他範本'}),j.draft?null:picker(),list,edit):null;
+  const p2=el('div',{},...[
+    j.how||rows.length?block_('怎麼應徵',el('div',{textContent:j.how||''}),...rows):null,
+    arr(j.need).length?block_('要附上',ul(arr(j.need))):null,
+    draft,others].filter(x=>x));
+
+  const panes=[['重點',p1],['應徵',p2]];
+  if(shot)panes.unshift(['原貼文',el('div',{},window.shotImg(shot))]);
+  let cur=pane||panes[0][0];
+  const tabs=el('div',{className:'dtabs'},...panes.map(([n])=>{const b=el('button',{textContent:n});b.onclick=()=>{cur=n;show()};return b}));
+  const body=el('div',{className:'dbody'},...panes.map(p=>p[1]));
+  const show=()=>{panes.forEach(([n,node],i)=>{node.hidden=n!==cur;tabs.children[i].setAttribute('aria-pressed',n===cur)});body.scrollTop=0;if(cur==='應徵'&&draft)draft.grow()};
+
+  const stage=el('select',{},...COLS.map(s=>el('option',{value:s,textContent:NAME(s),selected:j.status===s})));
+  stage.setAttribute('aria-label','階段');stage.onchange=()=>{save(id,{status:stage.value});d.close()};
+  const go=(s,label,cls)=>{if(j.status===s)return null;const b=el('button',{className:cls,textContent:label});b.onclick=()=>{save(id,{status:s});d.close()};return b};
+  const foot=el('div',{className:'dfoot'},...[stage,el('span',{className:'sp'}),go('略過','不要',''),j.status==='新的'?go('想投','想投','main'):j.status==='想投'?go('已投','投好了','main'):null].filter(x=>x));
+
+  d.replaceChildren(
+    el('div',{className:'dhead'},
+      el('div',{className:'dh'},el('span',{className:'tag s-'+(SRC[j.source]?j.source:'other'),textContent:SRC[j.source]||'其他'}),el('span',{className:'m',textContent:j.posted||''}),
+        ...(url?[el('a',{className:'src',href:url,target:'_blank',rel:'noopener'},linkIcon(),'看原文')]:[]),x),
+      el('h3',{textContent:j.title}),
+      el('div',{className:'m',textContent:[j.company,j.pay].filter(Boolean).join('・')}),tabs),
+    body,foot);
+  d.className='job';d.onclose=()=>{d.className=''};
+  d.showModal();show();
+}
+$('add').onclick=()=>{
+  const d=$('dlg'),f={};
+  const field=(k,n)=>el('label',{},n,f[k]=el('input'));
+  const sel=el('select',{},...Object.entries(SRC).map(([v,n])=>el('option',{value:v,textContent:n})));
+  const ok=el('button',{className:'main',textContent:'新增'}),no=el('button',{textContent:'取消'}),err=el('div',{className:'m'});
+  no.onclick=()=>d.close();
+  ok.onclick=async()=>{
+    if(!f.title.value.trim()){err.textContent='請填案件名稱';return}
+    if(!db){err.textContent='目前無法儲存';return}
+    const id='m-'+Date.now();
+    const j={source:sel.value,title:f.title.value.trim(),company:f.company.value,pay:f.pay.value,url:f.url.value.trim(),note:'',type:'其他',memo:'',status:'新的',posted:new Date().toLocaleDateString('sv')};
+    ok.disabled=true;
+    try{await db.doc('jobs/'+id).set(j);d.close();say('已新增')}catch(e){ok.disabled=false;err.textContent='沒有存成功，請再試一次'}
+  };
+  d.replaceChildren(el('h3',{textContent:'手動新增案子'}),el('label',{},'來源',sel),field('title','案件名稱'),field('company','公司或帳號'),field('pay','酬勞'),field('url','連結（https://…）'),err,el('div',{className:'row'},ok,no));
+  d.showModal();
+};
+$('search').oninput=render;
+$('vBoard').prepend(icon(['M4 5h4v14H4z','M10 5h4v10h-4z','M16 5h4v12h-4z']));
+$('vTpl').prepend(icon(['M5 5h14v11h-8l-4 4v-4H5z','M9 9h6','M9 12h4']));
+$('fbtn').append(icon(['M4 6h16','M7 12h10','M10 18h4']));
+$('sbtn').append(icon(['M11 5a6 6 0 1 0 0 12 6 6 0 1 0 0-12','M15.500 15.500L20 20']));
+for(const [id,cls] of [['fbtn','showf'],['sbtn','shows']])$(id).onclick=()=>{const on=document.body.classList.toggle(cls);$(id).setAttribute('aria-pressed',on);if(cls==='shows'){if(on)$('search').focus();else{$('search').value='';render()}}};
+let tpls=[];
+async function copy(text,btn){
+  const old=btn.textContent;
+  try{await navigator.clipboard.writeText(text);btn.textContent='已複製';setTimeout(()=>btn.textContent=old,1500)}
+  catch(e){
+    const d=$('dlg');if(d.open)d.close();
+    const box=el('textarea',{rows:12,value:text,readOnly:true}),no=el('button',{textContent:'關閉'});
+    no.onclick=()=>d.close();
+    d.replaceChildren(el('h3',{textContent:'請長按或按 ⌘C 複製'}),box,el('div',{className:'row'},no));
+    d.showModal();box.select();
+  }
+}
+function editTpl(t){
+  const d=$('dlg');d.className='';
+  const name=el('input',{value:t?t.title:''}),body=el('textarea',{rows:14,value:t?t.text:''});
+  const ok=el('button',{className:'main',textContent:'儲存'}),no=el('button',{textContent:'取消'}),err=el('div',{className:'m'});
+  no.onclick=()=>d.close();
+  ok.onclick=async()=>{
+    if(!name.value.trim()||!body.value.trim()){err.textContent='名稱和內容都要填';return}
+    if(!db){err.textContent='目前無法儲存';return}
+    ok.disabled=true;
+    const id=t?t.id:'t-'+Date.now();
+    try{await db.doc('templates/'+id).set({title:name.value.trim(),text:body.value,order:t?t.order:Date.now()});d.close();say('已儲存')}
+    catch(e){ok.disabled=false;err.textContent='沒有存成功，請再試一次'}
+  };
+  d.replaceChildren(el('h3',{textContent:t?'編輯範本':'新增範本'}),el('label',{},'名稱',name),el('label',{},'內容',body),err,el('div',{className:'row'},ok,no));
+  d.showModal();
+}
+function renderTpls(){
+  $('pick').replaceChildren(picker(renderTpls));
+  $('tpls').replaceChildren(...tpls.map(t=>{
+    const c=el('button',{className:'main',textContent:'複製'}),e=el('button',{textContent:'編輯'}),x=el('button',{textContent:'刪除'});
+    c.onclick=()=>copy(fill(t.text),c);
+    e.onclick=()=>editTpl(t);
+    x.onclick=async()=>{
+      if(x.textContent!=='確定刪除？'){x.textContent='確定刪除？';setTimeout(()=>x.textContent='刪除',3000);return}
+      try{await db.doc('templates/'+t.id).delete();say('已刪除')}catch(err){say('沒有刪成功，請再試一次')}
+    };
+    return el('article',{className:'tp'},el('h2',{textContent:t.title}),el('pre',{textContent:fill(t.text)}),el('div',{className:'row'},c,e,x));
+  }));
+}
+function view(v){
+  document.body.classList.toggle('tpl',v==='tpl');
+  $('vBoard').setAttribute('aria-pressed',v!=='tpl');$('vTpl').setAttribute('aria-pressed',v==='tpl');
+}
+$('vBoard').onclick=()=>view('board');
+$('vTpl').onclick=()=>view('tpl');
+$('newtpl').onclick=()=>editTpl();
+(async()=>{
+  render();
+  const timer=setTimeout(()=>say('還讀不到資料，請確認已登入 Claude'),10000);
+  db=window.claude?.use?await window.claude.use('db'):null;
+  if(!db){clearTimeout(timer);say('請登入 Claude 後開啟，才看得到案子');return}
+  db.collection('templates').onSnapshot(s=>{
+    tpls=s.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>(a.order||0)-(b.order||0));
+    renderTpls();
+  },()=>say('範本讀取失敗，請重新整理'));
+  db.collection('jobs').onSnapshot(s=>{
+    clearTimeout(timer);
+    jobs=s.docs.map(x=>({...x.data(),id:x.id}));
+    const n=jobs.filter(j=>j.status!=='下架').length;
+    say(n?'':'還沒有案子');
+    render();
+  },()=>{clearTimeout(timer);say('讀取失敗，請重新整理')});
+})();
+</script>
+</body>
+</html>
