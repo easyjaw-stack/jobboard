@@ -237,39 +237,66 @@ try{KEY=localStorage.getItem('jobkey')||''}catch(e){}
 const m=location.hash.match(/k=([0-9a-f]{32})/);
 if(m){KEY=m[1];try{localStorage.setItem('jobkey',KEY)}catch(e){}}
 const data={jobs:[],templates:[]},subs={},shots={};
-let chain=Promise.resolve(),pending=0;
-async function call(action,payload){
+// 還沒傳到雲端的修改記在這台裝置：畫面立刻套用，關掉 App 也不會掉，下次打開補傳
+let box=[];try{box=JSON.parse(localStorage.getItem('jobbox')||'[]')}catch(e){}
+const log=[],waiters=new Map();
+let seq=Date.now(),sending=false;
+async function call(action,payload,keep){
   if(!KEY)throw new Error('nokey');
-  const r=await fetch(API,{method:'POST',body:JSON.stringify({t:KEY,action,payload:payload||{}})});
+  const r=await fetch(API,{method:'POST',keepalive:!!keep,body:JSON.stringify({t:KEY,action,payload:payload||{}})});
   const j=await r.json();
-  if(!j.ok)throw new Error(j.auth===false?'nokey':j.error);
+  if(!j.ok){const e=new Error(j.auth===false?'nokey':j.error);e.server=true;throw e}
   return j;
 }
 const snap=n=>subs[n]?.ok({docs:data[n].map(d=>({id:d.id,data:()=>({...d})}))});
 const store=()=>{try{localStorage.setItem('jobcache',JSON.stringify(data))}catch(e){}};
+const saveBox=()=>{try{localStorage.setItem('jobbox',JSON.stringify(box))}catch(e){}};
+const note=t=>setTimeout(()=>{const x=document.getElementById('msg');if(x)x.textContent=t},50);
+function apply({action,payload:p}){
+  const n=p.col,i=data[n].findIndex(x=>x.id===p.id);
+  if(action==='del'){if(i>=0)data[n].splice(i,1);return}
+  const v={...(p.merge&&i>=0?data[n][i]:{}),...p.data,id:p.id};
+  if(i>=0)data[n][i]=v;else data[n].push(v);
+}
+function settle(q,err){const w=waiters.get(q);if(w){waiters.delete(q);err?w[1](err):w[0]()}}
+async function flush(){
+  if(sending)return;
+  sending=true;
+  while(box.length){
+    const op=box[0];
+    try{await call(op.action,op.payload,true);box.shift();saveBox();settle(op.seq);if(!box.length)note('')}
+    catch(e){
+      if(e.server&&e.message!=='nokey'){box.shift();saveBox();settle(op.seq,e);sending=false;refresh();return flush()}
+      note('還沒存到雲端，連上網會自動補傳');for(const q of [...waiters.keys()])settle(q);break;
+    }
+  }
+  sending=false;
+}
 async function refresh(){
-  if(pending)return;
+  // 讀清單要幾秒，這段時間按的修改要蓋回讀到的結果上，卡片才不會跳回來
+  const before=[...box],mark=log.length;
   try{
     const j=await call('list');
-    if(pending)return;
-    data.jobs=j.jobs;data.templates=j.templates;store();snap('templates');snap('jobs');
+    data.jobs=j.jobs;data.templates=j.templates;[...before,...log.slice(mark)].forEach(apply);
+    store();snap('templates');snap('jobs');
     prefetch();
   }catch(e){
-    const msg=e.message==='nokey'?'請用你的專屬連結打開一次':'連不上資料，請稍後重新整理';
-    setTimeout(()=>{const x=document.getElementById('msg');if(x)x.textContent=msg},50);
+    note(e.message==='nokey'?'請用你的專屬連結打開一次':'連不上資料，請稍後重新整理');
   }
+  flush();
 }
-function write(n,id,apply,action,payload){
-  pending++;
-  const p=chain.then(()=>call(action,payload)).then(()=>{apply();store();snap(n)});
-  chain=p.catch(()=>{}).then(()=>{pending--});
+function write(action,payload){
+  const op={seq:++seq,action,payload};
+  box.push(op);log.push(op);saveBox();apply(op);store();snap(payload.col);
+  const p=new Promise((ok,no)=>waiters.set(op.seq,[ok,no]));
+  flush();
   return p;
 }
 const db={
   collection:n=>({onSnapshot:(ok,err)=>{subs[n]={ok,err};if(data[n].length)snap(n)}}),
   doc:path=>{const [n,id]=path.split('/');
-    const put=(d,merge)=>write(n,id,()=>{const i=data[n].findIndex(x=>x.id===id);const v={...(merge&&i>=0?data[n][i]:{}),...d,id};if(i>=0)data[n][i]=v;else data[n].push(v)},'put',{col:n,id,data:d,merge});
-    return{update:d=>put(d,true),set:d=>put(d,false),delete:()=>write(n,id,()=>{data[n]=data[n].filter(x=>x.id!==id)},'del',{col:n,id})}}
+    const put=(d,merge)=>write('put',{col:n,id,data:d,merge});
+    return{update:d=>put(d,true),set:d=>put(d,false),delete:()=>write('del',{col:n,id})}}
 };
 // 截圖：清單一讀到就在背景抓好，並存在這台裝置，點開案件時直接顯示
 const idb=new Promise(ok=>{try{const r=indexedDB.open('jobshots',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch(e){ok(null)}});
@@ -303,9 +330,12 @@ window.shotImg=id=>{
   return img;
 };
 try{const c=JSON.parse(localStorage.getItem('jobcache')||'null');if(c&&KEY){data.jobs=c.jobs||[];data.templates=c.templates||[]}}catch(e){}
+box.forEach(apply);
 window.claude={use:async()=>{setTimeout(()=>{if(data.jobs.length)prefetch();refresh()},0);return db}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 setInterval(()=>{if(!document.hidden)refresh()},120000);
+window.addEventListener('online',()=>flush());
+setInterval(()=>{if(box.length)flush()},15000);
 })();
 </script>
 <script>
@@ -596,7 +626,7 @@ $('newtpl').onclick=()=>editTpl();
 })();
 </script>
 <script>
-(()=>{const V='20261225135738';
+(()=>{const V='20261230211752';
 async function chk(){try{const v=(await(await fetch('ver.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();
 if(/^\d{14}$/.test(v)&&v>V&&!document.querySelector('dialog[open]')&&sessionStorage.getItem('upd')!==v){sessionStorage.setItem('upd',v);location.replace(location.pathname+'?v='+v+location.hash)}}catch(e){}}
 chk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setInterval(chk,300000)})();
